@@ -23,31 +23,24 @@ A native Android LLM chat client that supports switching between different provi
 Built by GitHub Actions on every push to `master`. Updates install over the previous build, and the package
 is separate from the official RikkaHub so both can be installed at once.
 
-## ✨ Features
+## Features
 
-**Everything else works exactly like upstream [RikkaHub](https://github.com/rikkahub/rikkahub).**
-Only the additions are listed here.
+Base features are the same as upstream [RikkaHub](https://github.com/rikkahub/rikkahub). Changes and additions in this fork:
 
-### Added in this fork
-
-- 📱 **Phone Use on Android 8.0 – 10**
-  These versions have no accessibility screenshot API, so screenshots come from an opt-in screen recording
-  (Settings → Assistant → Local tools → Phone Use → Screen capture). A recording notice stays in the status
-  bar while it is on; turning the switch off or restarting the app stops it.
-
-- 🔓 **Phone Use with Shizuku and root**
-  Besides the accessibility service, Phone Use can drive the phone through Shizuku (adb-level permissions)
-  or root (su), so the accessibility service can stay off.
-  Settings → Assistant → Local tools → Phone Use → Execution method.
-  With these two, non-ASCII text is typed by pasting from the clipboard, which a few apps do not accept.
-
-- 🚫 **Configurable blocked apps**
-  Upstream hard-codes a payment/banking blocklist (including WeChat) with no way to turn it off. Here nothing
-  is blocked by default: pick the apps you want to block in Settings → Assistant → Local tools → Phone Use →
-  Blocked apps. Changes apply immediately.
-
-- 🔥 **Firebase removed**
-  No private key needed; the project builds from a clean clone and does not report usage data anywhere.
+- **Phone Use**
+  - Android 8.0 – 10 support: uses user-authorized screen capture instead of the accessibility screenshot API (Settings → Assistant → Local tools → Phone Use → Screen capture; only shown below Android 11, stops when toggled off or when the app restarts).
+  - Shizuku and root backends: drive the device via Shizuku or root (`su`) without enabling the accessibility service; prompts to choose a backend on first enable (Settings → Assistant → Local tools → Phone Use → Execution method; non-ASCII text is pasted via clipboard, which some apps may ignore).
+  - Configurable blocked apps: removes upstream's hard-coded payment/banking blocklist (including WeChat); nothing is blocked by default, pick apps to block in Settings → Assistant → Local tools → Phone Use → Blocked apps.
+- **Startup Tasks**
+  - Added "Startup Tasks" to the root Settings page. Configure a default workspace and add commands triggered on every launch, daily first launch, weekly first launch, or once. Local workspaces reuse background shell execution and foreground keep-alive (useful for starting local MCP servers on launch), with manual run, stop, and live log viewing.
+- **DeepSeek Web Search**
+  - Added DeepSeek Web under Settings → Search Service for free web search via in-app web login, with source extraction and a customizable search tool prompt passed to the main model.
+- **Home Prompt**
+  - Configure a custom JS script under Settings → Preferences → UI → Home Prompt to show a custom image and phrase in the center of a new empty chat (tap to fill the input). Supports light/dark images, cached silent refresh, and Rive (`.riv`) animations.
+- **In-app Updates & Proxy**
+  - Update checks point to this repository's Releases, with an optional GitHub proxy domain under Settings → Preferences → Network → Update Proxy Domain for both version checks and APK downloads.
+- **Firebase Removed**
+  - Removed Firebase Analytics and Crashlytics; no usage data is reported and no `google-services.json` is needed to build.
 
 ## 🛠️ Development
 
