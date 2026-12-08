@@ -2,6 +2,8 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import android.webkit.CookieManager
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowLeft01
+import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Login03
 import me.rerere.hugeicons.stroke.Play
@@ -43,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -60,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.rerere.bettertext.highlight.LocalCodeHighlighter
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -77,7 +83,9 @@ import me.rerere.search.SearchService
 import me.rerere.search.SearchServiceOptions
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.OutlinedNumberInput
+import me.rerere.ui.webview.WebContent
 import me.rerere.ui.webview.WebView
+import me.rerere.ui.webview.WebViewState
 import me.rerere.ui.webview.rememberWebViewState
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
@@ -688,6 +696,10 @@ internal fun DeepSeekWebOptions(
     onUpdateOptions: (SearchServiceOptions.DeepSeekWebOptions) -> Unit
 ) {
     var showLoginDialog by remember { mutableStateOf(false) }
+    var showSessionManagerDialog by remember { mutableStateOf(false) }
+    val normalizedToken = remember(options.token) {
+        DeepSeekWebSearchService.normalizeToken(options.token)
+    }
 
     FilledTonalButton(
         onClick = { showLoginDialog = true },
@@ -700,6 +712,26 @@ internal fun DeepSeekWebOptions(
         )
         Spacer(Modifier.width(8.dp))
         Text("网页登录 DeepSeek 获取 Token")
+    }
+
+    FilledTonalButton(
+        onClick = { showSessionManagerDialog = true },
+        enabled = normalizedToken.isNotBlank(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(
+            imageVector = HugeIcons.BubbleChat,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (normalizedToken.isNotBlank()) {
+                "打开 DeepSeek 管理会话"
+            } else {
+                "打开 DeepSeek 管理会话（需先配置 Token）"
+            }
+        )
     }
 
     FormItem(
@@ -897,6 +929,17 @@ internal fun DeepSeekWebOptions(
             }
         )
     }
+
+    if (showSessionManagerDialog) {
+        DeepSeekWebSessionManagerDialog(
+            token = normalizedToken,
+            cookies = options.cookies,
+            onDismiss = { showSessionManagerDialog = false },
+            onCookiesSynced = { latestCookies ->
+                onUpdateOptions(options.copy(cookies = latestCookies))
+            }
+        )
+    }
 }
 
 @Composable
@@ -1010,19 +1053,263 @@ private fun DeepSeekWebLoginDialog(
     }
 }
 
-private fun mergeCookieHeaders(vararg headers: String?): String {
+private const val DEEPSEEK_CHAT_ORIGIN = "https://chat.deepseek.com"
+private const val DEEPSEEK_CHAT_ORIGIN_URL = "https://chat.deepseek.com/"
+private const val DEEPSEEK_TOKEN_FALLBACK_WINDOW_NAME = "__rikkahub_ds_token_fallback__"
+
+@Composable
+private fun DeepSeekWebSessionManagerDialog(
+    token: String,
+    cookies: String,
+    onDismiss: () -> Unit,
+    onCookiesSynced: (cookies: String) -> Unit,
+) {
+    val normalizedToken = remember(token) { DeepSeekWebSearchService.normalizeToken(token) }
+    val webViewState = remember {
+        WebViewState(
+            initialContent = WebContent.NavigatorOnly,
+            settings = {
+                // Keep WebView UA identical to API requests so cf_clearance / WAF cookies remain bound to the same UA
+                userAgentString = DeepSeekWebSearchService.BROWSER_USER_AGENT
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                setSupportMultipleWindows(false)
+            },
+        )
+    }
+    var hasBootstrapped by remember { mutableStateOf(false) }
+    var hasRunFallbackInjection by remember { mutableStateOf(false) }
+    var statusText by remember {
+        mutableStateOf("已带入当前 Token 打开 DeepSeek，可直接查看或删除历史会话；如遇验证通过后可点右上角「同步 Cookies」")
+    }
+
+    // Fallback: if a WebView build restricted localStorage during loadDataWithBaseURL,
+    // inject localStorage.userToken directly once the real chat.deepseek.com document finishes loading.
+    LaunchedEffect(webViewState.isLoading, webViewState.currentUrl) {
+        val currentUrl = webViewState.currentUrl.orEmpty()
+        val webView = webViewState.webView ?: return@LaunchedEffect
+        if (
+            !hasRunFallbackInjection &&
+            !webViewState.isLoading &&
+            normalizedToken.isNotBlank() &&
+            currentUrl.startsWith(DEEPSEEK_CHAT_ORIGIN)
+        ) {
+            webView.evaluateJavascript(
+                "(function(){ if (document.getElementById('__rikkahub_ds_bootstrap__')) return 'bootstrap'; return window.name || ''; })()"
+            ) { rawName ->
+                if (!hasRunFallbackInjection && rawName == "\"$DEEPSEEK_TOKEN_FALLBACK_WINDOW_NAME\"") {
+                    hasRunFallbackInjection = true
+                    val jsLiteral = buildDeepSeekUserTokenJsLiteral(normalizedToken)
+                    webView.evaluateJavascript(
+                        """
+                        (function() {
+                          window.name = '';
+                          try { window.localStorage.setItem('userToken', $jsLiteral); } catch (e) {}
+                          window.location.replace('$DEEPSEEK_CHAT_ORIGIN_URL');
+                        })();
+                        """.trimIndent(),
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun syncCookiesManually() {
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.flush()
+        val latestCookies = mergeCookieHeaders(
+            cookieManager.getCookie(DEEPSEEK_CHAT_ORIGIN),
+            cookieManager.getCookie("https://deepseek.com"),
+        )
+        if (latestCookies.isNotBlank()) {
+            onCookiesSynced(latestCookies)
+            statusText = "已将最新 Cookies 同步到当前 DeepSeek Web 配置"
+        } else {
+            statusText = "未读取到可用 Cookies，请确认页面加载完成后重试"
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = "DeepSeek 会话",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onDismiss) {
+                                Icon(
+                                    imageVector = HugeIcons.Cancel01,
+                                    contentDescription = stringResource(R.string.cancel)
+                                )
+                            }
+                        },
+                        actions = {
+                            IconButton(
+                                onClick = { webViewState.goBack() },
+                                enabled = webViewState.canGoBack,
+                            ) {
+                                Icon(
+                                    imageVector = HugeIcons.ArrowLeft01,
+                                    contentDescription = "后退"
+                                )
+                            }
+                            IconButton(onClick = { webViewState.reload() }) {
+                                Icon(
+                                    imageVector = HugeIcons.Refresh01,
+                                    contentDescription = "刷新"
+                                )
+                            }
+                            TextButton(onClick = { syncCookiesManually() }) {
+                                Icon(
+                                    imageVector = HugeIcons.Tick02,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("同步 Cookies")
+                            }
+                        }
+                    )
+                },
+                bottomBar = {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                WebView(
+                    state = webViewState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    onCreated = { webView ->
+                        CookieManager.getInstance().apply {
+                            setAcceptCookie(true)
+                            setAcceptThirdPartyCookies(webView, true)
+                        }
+                    },
+                    onUpdated = { webView ->
+                        if (!hasBootstrapped) {
+                            hasBootstrapped = true
+                            seedDeepSeekCookies(webView, cookies)
+                            if (normalizedToken.isNotBlank()) {
+                                webView.loadDataWithBaseURL(
+                                    DEEPSEEK_CHAT_ORIGIN_URL,
+                                    buildDeepSeekSessionBootstrapHtml(normalizedToken),
+                                    "text/html",
+                                    "utf-8",
+                                    DEEPSEEK_CHAT_ORIGIN_URL,
+                                )
+                            } else {
+                                webView.loadUrl(DEEPSEEK_CHAT_ORIGIN_URL)
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun seedDeepSeekCookies(webView: android.webkit.WebView, cookieHeader: String) {
+    val cookieManager = CookieManager.getInstance()
+    cookieManager.setAcceptCookie(true)
+    cookieManager.setAcceptThirdPartyCookies(webView, true)
+    val pairs = parseCookieHeaderPairs(cookieHeader)
+    if (pairs.isEmpty()) return
+    for ((name, value) in pairs) {
+        cookieManager.setCookie(DEEPSEEK_CHAT_ORIGIN, "$name=$value; Path=/; Secure")
+    }
+    cookieManager.flush()
+}
+
+internal fun buildDeepSeekUserTokenStorageValue(token: String): String {
+    return buildJsonObject {
+        put("value", token)
+        put("__version", "0")
+    }.toString()
+}
+
+internal fun buildDeepSeekUserTokenJsLiteral(token: String): String {
+    val storageValue = buildDeepSeekUserTokenStorageValue(token)
+    return JsonPrimitive(storageValue).toString()
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+}
+
+internal fun buildDeepSeekSessionBootstrapHtml(token: String): String {
+    val jsLiteral = buildDeepSeekUserTokenJsLiteral(token)
+    return """
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"></head>
+        <body id="__rikkahub_ds_bootstrap__">
+        <script>
+        (function() {
+          var target = $jsLiteral;
+          var ok = false;
+          try {
+            window.localStorage.setItem('userToken', target);
+            ok = (window.localStorage.getItem('userToken') === target);
+          } catch (e) {}
+          if (!ok) {
+            window.name = '$DEEPSEEK_TOKEN_FALLBACK_WINDOW_NAME';
+          }
+          window.location.replace('$DEEPSEEK_CHAT_ORIGIN_URL');
+        })();
+        </script>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
+internal fun parseCookieHeaderPairs(header: String?): List<Pair<String, String>> {
+    if (header.isNullOrBlank()) return emptyList()
+    val map = LinkedHashMap<String, String>()
+    for (part in header.split(';')) {
+        val trimmed = part.trim()
+        val eqIdx = trimmed.indexOf('=')
+        if (eqIdx <= 0) continue
+        val name = trimmed.substring(0, eqIdx).trim()
+            .replace("\r", "")
+            .replace("\n", "")
+        val value = trimmed.substring(eqIdx + 1).trim()
+            .replace("\r", "")
+            .replace("\n", "")
+        if (name.isNotEmpty() && name.none { it.isWhitespace() }) {
+            map[name] = value
+        }
+    }
+    return map.entries.map { it.key to it.value }
+}
+
+internal fun mergeCookieHeaders(vararg headers: String?): String {
     val map = LinkedHashMap<String, String>()
     for (header in headers) {
-        if (header.isNullOrBlank()) continue
-        for (part in header.split(';')) {
-            val trimmed = part.trim()
-            val eqIdx = trimmed.indexOf('=')
-            if (eqIdx <= 0) continue
-            val name = trimmed.substring(0, eqIdx).trim()
-            val value = trimmed.substring(eqIdx + 1).trim()
-            if (name.isNotEmpty()) {
-                map[name] = value
-            }
+        for ((name, value) in parseCookieHeaderPairs(header)) {
+            map[name] = value
         }
     }
     return map.entries.joinToString("; ") { "${it.key}=${it.value}" }

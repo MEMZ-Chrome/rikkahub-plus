@@ -64,7 +64,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :search:testDebugUnitTest :search:lintDebug --stacktrace
-          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --stacktrace
+          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --tests "me.rerere.rikkahub.ui.pages.setting.DeepSeekWebSessionHelperTest" --stacktrace
 
       - name: Build release APK
         env:
