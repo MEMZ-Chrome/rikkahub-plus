@@ -2030,4 +2030,22 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_startup_tasks_error_empty_command">命令为空</string>
   <string name="setting_startup_tasks_error_already_running">任务正在运行中</string>
   <string name="setting_startup_tasks_started_toast">已启动「%1$s」</string>
+  <string name="chat_message_tool_phone_use_request_authorization">请求 Phone Use 授权</string>
+  <string name="chat_message_tool_phone_use_waiting_authorization">等待授权</string>
+  <string name="phone_use_auth_card_title">需要授权 Phone Use</string>
+  <string name="phone_use_auth_card_ready_title">Phone Use 已授权</string>
+  <string name="phone_use_auth_card_desc_accessibility">当前授权方式：无障碍服务。请前往系统无障碍设置开启「RikkaHub Phone Use」，授权后返回应用将自动继续。</string>
+  <string name="phone_use_auth_card_desc_accessibility_stopped">当前授权方式：无障碍服务。无障碍服务已被系统停止，请前往系统无障碍设置将「RikkaHub Phone Use」关闭再重新打开，授权后返回应用将自动继续。</string>
+  <string name="phone_use_auth_card_desc_shizuku">当前授权方式：Shizuku。请前往 Shizuku 为 RikkaHub 授权，授权后返回应用将自动继续。</string>
+  <string name="phone_use_auth_card_desc_shizuku_not_running">当前授权方式：Shizuku。请前往 Shizuku 启动服务并为 RikkaHub 授权，完成后返回应用将自动继续。</string>
+  <string name="phone_use_auth_card_desc_shizuku_not_installed">当前授权方式：Shizuku。尚未安装 Shizuku，请前往安装并启动，或更改授权方式。</string>
+  <string name="phone_use_auth_card_desc_root">当前授权方式：Root。请授予 RikkaHub Root 权限，授权后将自动继续。</string>
+  <string name="phone_use_auth_card_desc_ready">当前授权方式（%1$s）已就绪，点击继续即可让模型继续执行。</string>
+  <string name="phone_use_auth_card_change_method">更改授权方式</string>
+  <string name="phone_use_auth_card_go_authorize">前往授权</string>
+  <string name="phone_use_auth_card_continue">继续</string>
+  <string name="phone_use_auth_card_open_shizuku_toast">请在 Shizuku 中启动服务并为 RikkaHub 授权，完成后返回应用</string>
+  <string name="floating_chat_phone_use_auth">需要授权 Phone Use 才能继续</string>
+  <string name="floating_chat_authorize">去授权</string>
+  <string name="floating_chat_status_awaiting_phone_use_auth">等待授权 Phone Use</string>
 </resources>

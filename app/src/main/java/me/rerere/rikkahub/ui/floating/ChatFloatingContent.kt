@@ -79,6 +79,7 @@ import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.isPhoneUseAuthorizationRequest
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
 import me.rerere.rikkahub.data.model.GenerationPhase
 import me.rerere.rikkahub.service.ChatError
@@ -367,6 +368,7 @@ private fun PendingToolCard(
     onOpenConversation: () -> Unit,
 ) {
     val isAskUser = tool.toolName == ASK_USER_TOOL_NAME
+    val isPhoneUseAuth = tool.isPhoneUseAuthorizationRequest()
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -376,15 +378,15 @@ private fun PendingToolCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = if (isAskUser) {
-                    stringResource(R.string.floating_chat_ask_user)
-                } else {
-                    stringResource(R.string.floating_chat_tool_request, tool.toolName.substringAfterLast("__"))
+                text = when {
+                    isAskUser -> stringResource(R.string.floating_chat_ask_user)
+                    isPhoneUseAuth -> stringResource(R.string.floating_chat_phone_use_auth)
+                    else -> stringResource(R.string.floating_chat_tool_request, tool.toolName.substringAfterLast("__"))
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-            if (!isAskUser && tool.input.isNotBlank()) {
+            if (!isAskUser && !isPhoneUseAuth && tool.input.isNotBlank()) {
                 Text(
                     text = tool.input.take(300),
                     style = MaterialTheme.typography.bodySmall,
@@ -398,12 +400,21 @@ private fun PendingToolCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                if (isAskUser) {
-                    // 问答有多个问题和选项，在应用里回答
-                    Button(onClick = onOpenConversation) { Text(stringResource(R.string.floating_chat_answer)) }
-                } else {
-                    OutlinedButton(onClick = { onApproval(false) }) { Text(stringResource(R.string.chat_message_tool_deny)) }
-                    Button(onClick = { onApproval(true) }) { Text(stringResource(R.string.chat_message_tool_approve)) }
+                when {
+                    isAskUser -> {
+                        // 问答有多个问题和选项，在应用里回答
+                        Button(onClick = onOpenConversation) { Text(stringResource(R.string.floating_chat_answer)) }
+                    }
+
+                    isPhoneUseAuth -> {
+                        // Phone Use 授权引导卡片在应用内的对话页展示
+                        Button(onClick = onOpenConversation) { Text(stringResource(R.string.floating_chat_authorize)) }
+                    }
+
+                    else -> {
+                        OutlinedButton(onClick = { onApproval(false) }) { Text(stringResource(R.string.chat_message_tool_deny)) }
+                        Button(onClick = { onApproval(true) }) { Text(stringResource(R.string.chat_message_tool_approve)) }
+                    }
                 }
             }
         }
@@ -495,6 +506,8 @@ private fun FloatingChatUiState.statusText(): String {
     if (!generating) {
         return when {
             error != null -> error.title ?: error.error.message ?: stringResource(R.string.floating_chat_status_failed)
+            pendingTools.any { it.isPhoneUseAuthorizationRequest() } ->
+                stringResource(R.string.floating_chat_status_awaiting_phone_use_auth)
             pendingTools.any { it.toolName == ASK_USER_TOOL_NAME } -> stringResource(R.string.floating_chat_status_awaiting_answer)
             pendingTools.isNotEmpty() -> stringResource(R.string.floating_chat_status_awaiting_approval)
             hasReply -> stringResource(R.string.floating_chat_status_done)

@@ -8,13 +8,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_ACTION_REQUEST_AUTHORIZATION
+import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.buildPhoneUseTool
+import me.rerere.rikkahub.data.ai.tools.local.isPhoneUseAuthorizationRequest
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
 import me.rerere.rikkahub.phoneuse.PhoneApp
 import me.rerere.rikkahub.phoneuse.PhoneController
 import me.rerere.rikkahub.phoneuse.PhoneElement
 import me.rerere.rikkahub.phoneuse.PhoneKey
 import me.rerere.rikkahub.phoneuse.PhoneScreen
+import me.rerere.rikkahub.phoneuse.PhoneUseBackend
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +34,7 @@ class PhoneUseToolTest {
     // 默认禁掉支付宝，和"用户在设置里添加了它"等价
     private var blockedApps = setOf("com.eg.android.AlipayGphone")
     private var checkedInSystem = false
+    private var selectedBackend = PhoneUseBackend.ACCESSIBILITY
     private val tool: Tool = buildPhoneUseTool(
         ownPackageName = "me.rerere.rikkahub",
         manager = manager,
@@ -38,6 +43,7 @@ class PhoneUseToolTest {
         blockedApps = { blockedApps },
         isCheckedInSystem = { checkedInSystem },
         isSelfInForeground = { selfInForeground },
+        backend = { selectedBackend },
     )
 
     private suspend fun call(build: JsonObjectBuilder.() -> Unit): String =
@@ -262,6 +268,75 @@ class PhoneUseToolTest {
         assertEquals("tap", phoneUseActionOf("""{"action":"tap","element":3}"""))
         assertNull(phoneUseActionOf("""{"action":"ta"""))
         assertNull(phoneUseActionOf(""))
+    }
+
+    @Test
+    fun `unauthorized errors instruct the model to request authorization`() = runTest {
+        val accessibilityError = runCatching { call { put("action", "observe") } }.exceptionOrNull()
+        assertTrue(accessibilityError!!.message!!.contains(PHONE_USE_ACTION_REQUEST_AUTHORIZATION))
+
+        checkedInSystem = true
+        val stoppedError = runCatching { call { put("action", "observe") } }.exceptionOrNull()
+        assertTrue(stoppedError!!.message!!.contains(PHONE_USE_ACTION_REQUEST_AUTHORIZATION))
+
+        selectedBackend = PhoneUseBackend.SHIZUKU
+        val shizukuError = runCatching { call { put("action", "observe") } }.exceptionOrNull()
+        assertTrue(shizukuError!!.message!!.contains(PHONE_USE_ACTION_REQUEST_AUTHORIZATION))
+
+        selectedBackend = PhoneUseBackend.ROOT
+        val rootError = runCatching { call { put("action", "observe") } }.exceptionOrNull()
+        assertTrue(rootError!!.message!!.contains(PHONE_USE_ACTION_REQUEST_AUTHORIZATION))
+    }
+
+    @Test
+    fun `request_authorization pauses for approval only when backend is not ready`() = runTest {
+        val authArgs = buildJsonObject { put("action", PHONE_USE_ACTION_REQUEST_AUTHORIZATION) }
+        val observeArgs = buildJsonObject { put("action", "observe") }
+
+        assertFalse(manager.isBackendReady(PhoneUseBackend.ACCESSIBILITY))
+        assertTrue(tool.needsApproval(authArgs))
+        assertFalse(tool.needsApproval(observeArgs))
+
+        manager.attach(controller, PhoneUseBackend.ACCESSIBILITY)
+        assertTrue(manager.isBackendReady(PhoneUseBackend.ACCESSIBILITY))
+        assertFalse(tool.needsApproval(authArgs))
+
+        val output = call { put("action", PHONE_USE_ACTION_REQUEST_AUTHORIZATION) }
+        assertTrue(output.contains("authorized and ready"))
+        assertTrue(output.contains("accessibility"))
+    }
+
+    @Test
+    fun `request_authorization reports floating window off even after backend is authorized`() = runTest {
+        manager.attach(controller, PhoneUseBackend.SHIZUKU)
+        selectedBackend = PhoneUseBackend.SHIZUKU
+        floatingWindowOn = false
+
+        val output = call { put("action", PHONE_USE_ACTION_REQUEST_AUTHORIZATION) }
+        assertTrue(output.contains("shizuku"))
+        assertTrue(output.contains("floating window"))
+    }
+
+    @Test
+    fun `isPhoneUseAuthorizationRequest only matches phone_use request_authorization`() {
+        val authPart = UIMessagePart.Tool(
+            toolCallId = "call-1",
+            toolName = PHONE_USE_TOOL_NAME,
+            input = """{"action":"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION"}""",
+        )
+        val observePart = UIMessagePart.Tool(
+            toolCallId = "call-2",
+            toolName = PHONE_USE_TOOL_NAME,
+            input = """{"action":"observe"}""",
+        )
+        val otherToolPart = UIMessagePart.Tool(
+            toolCallId = "call-3",
+            toolName = "other_tool",
+            input = """{"action":"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION"}""",
+        )
+        assertTrue(authPart.isPhoneUseAuthorizationRequest())
+        assertFalse(observePart.isPhoneUseAuthorizationRequest())
+        assertFalse(otherToolPart.isPhoneUseAuthorizationRequest())
     }
 
     private class FakeController(private val manager: PhoneUseManager) : PhoneController {

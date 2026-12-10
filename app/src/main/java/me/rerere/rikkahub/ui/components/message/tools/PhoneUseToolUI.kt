@@ -7,6 +7,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Camera01
 import me.rerere.hugeicons.stroke.GridView
 import me.rerere.hugeicons.stroke.Hourglass
+import me.rerere.hugeicons.stroke.Key01
 import me.rerere.hugeicons.stroke.Keyboard
 import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.ScrollVertical
@@ -16,6 +17,7 @@ import me.rerere.hugeicons.stroke.Tap01
 import me.rerere.hugeicons.stroke.Touch01
 import me.rerere.hugeicons.stroke.View
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_ACTION_REQUEST_AUTHORIZATION
 import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
 
 /**
@@ -40,6 +42,7 @@ object PhoneUseToolUI : ToolUIRenderer {
             "open_app" -> HugeIcons.Rocket01
             "list_apps" -> HugeIcons.GridView
             "wait" -> HugeIcons.Hourglass
+            PHONE_USE_ACTION_REQUEST_AUTHORIZATION -> HugeIcons.Key01
             else -> HugeIcons.SmartPhone01
         }
 
@@ -102,6 +105,9 @@ object PhoneUseToolUI : ToolUIRenderer {
                 R.string.chat_message_tool_phone_use_wait,
                 args.getStringContent("seconds")?.trimNumber() ?: "2",
             )
+
+            PHONE_USE_ACTION_REQUEST_AUTHORIZATION ->
+                stringResource(R.string.chat_message_tool_phone_use_request_authorization)
 
             else -> generic
         }

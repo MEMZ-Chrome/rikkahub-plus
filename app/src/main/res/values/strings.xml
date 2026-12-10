@@ -2028,4 +2028,22 @@
   <string name="setting_startup_tasks_error_empty_command">Command is empty</string>
   <string name="setting_startup_tasks_error_already_running">Task is already running</string>
   <string name="setting_startup_tasks_started_toast">Started \"%1$s\"</string>
+  <string name="chat_message_tool_phone_use_request_authorization">Request Phone Use authorization</string>
+  <string name="chat_message_tool_phone_use_waiting_authorization">Waiting for authorization</string>
+  <string name="phone_use_auth_card_title">Phone Use authorization required</string>
+  <string name="phone_use_auth_card_ready_title">Phone Use authorized</string>
+  <string name="phone_use_auth_card_desc_accessibility">Current method: Accessibility service. Enable \"RikkaHub Phone Use\" in system accessibility settings, then return to the app to continue automatically.</string>
+  <string name="phone_use_auth_card_desc_accessibility_stopped">Current method: Accessibility service. The system stopped the service; turn \"RikkaHub Phone Use\" off and on again in accessibility settings, then return to the app to continue automatically.</string>
+  <string name="phone_use_auth_card_desc_shizuku">Current method: Shizuku. Grant Shizuku permission to RikkaHub, then return to the app to continue automatically.</string>
+  <string name="phone_use_auth_card_desc_shizuku_not_running">Current method: Shizuku. Open Shizuku to start the service and authorize RikkaHub, then return to the app to continue automatically.</string>
+  <string name="phone_use_auth_card_desc_shizuku_not_installed">Current method: Shizuku. Shizuku is not installed yet. Install and start Shizuku, or change the authorization method.</string>
+  <string name="phone_use_auth_card_desc_root">Current method: Root. Grant root permission to RikkaHub to continue automatically.</string>
+  <string name="phone_use_auth_card_desc_ready">Current method (%1$s) is ready. Tap Continue to let the model proceed.</string>
+  <string name="phone_use_auth_card_change_method">Change method</string>
+  <string name="phone_use_auth_card_go_authorize">Go to authorize</string>
+  <string name="phone_use_auth_card_continue">Continue</string>
+  <string name="phone_use_auth_card_open_shizuku_toast">Start Shizuku and authorize RikkaHub, then return to this app</string>
+  <string name="floating_chat_phone_use_auth">Phone Use authorization is required to continue</string>
+  <string name="floating_chat_authorize">Authorize</string>
+  <string name="floating_chat_status_awaiting_phone_use_auth">Waiting for Phone Use authorization</string>
 </resources>

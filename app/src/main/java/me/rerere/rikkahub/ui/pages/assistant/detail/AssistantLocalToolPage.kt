@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.pages.assistant.detail
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,7 +33,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -59,8 +57,12 @@ import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.phoneuse.PhoneUseBackend
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
-import me.rerere.rikkahub.phoneuse.isPhoneUseCheckedInSystem
+import me.rerere.rikkahub.phoneuse.SHIZUKU_REQUEST_CODE
 import me.rerere.rikkahub.phoneuse.isFloatingChatWindowOn
+import me.rerere.rikkahub.phoneuse.isPhoneUseCheckedInSystem
+import me.rerere.rikkahub.phoneuse.isShizukuInstalled
+import me.rerere.rikkahub.phoneuse.openShizukuApp
+import me.rerere.rikkahub.phoneuse.openShizukuDownloadPage
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
@@ -133,12 +135,11 @@ private fun AssistantLocalToolContent(
     val phoneUseBackend = settings.phoneUseBackend
     // 选中的执行方式现在能不能用：无障碍服务没开、Shizuku 没授权、su 不给都会是 false
     val phoneUseServiceOn = phoneUseControllers.containsKey(phoneUseBackend)
-    val shizukuInstalled = remember(context) {
-        runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess
-    }
+    var shizukuInstalled by remember { mutableStateOf(context.isShizukuInstalled()) }
     // 系统设置里勾选着但无障碍服务没连上：被系统停掉了，要关掉重开。从系统设置或 Shizuku 回来时重新检查
     var phoneUseCheckedInSystem by remember { mutableStateOf(isPhoneUseCheckedInSystem(context)) }
     LifecycleResumeEffect(Unit) {
+        shizukuInstalled = context.isShizukuInstalled()
         phoneUseCheckedInSystem = isPhoneUseCheckedInSystem(context)
         scope.launch { phoneUseManager.refreshShells() }
         onPauseOrDispose {}
@@ -514,20 +515,15 @@ private fun AssistantLocalToolContent(
             },
             onAuthorizeShizuku = {
                 showBackendSheet = false
-                // 没装或者没启动时 requestPermission 会抛，提示用户先开 Shizuku
+                // 没启动时 requestPermission 会抛，退回打开 Shizuku 应用让用户先启动服务
                 val requested = runCatching { Shizuku.requestPermission(SHIZUKU_REQUEST_CODE) }.isSuccess
-                if (!requested) {
+                if (!requested && !context.openShizukuApp()) {
                     toaster.show(message = backendNotReadyText, type = ToastType.Warning)
                 }
             },
             onInstallShizuku = {
                 showBackendSheet = false
-                runCatching {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, SHIZUKU_URL.toUri())
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
+                context.openShizukuDownloadPage()
             },
             // root 要重新问一次 su，用户可能刚在 root 管理里点了允许
             onRecheck = {
@@ -538,7 +534,3 @@ private fun AssistantLocalToolContent(
         )
     }
 }
-
-private const val SHIZUKU_REQUEST_CODE = 4213
-private const val SHIZUKU_PACKAGE = "moe.shizuku.manager"
-private const val SHIZUKU_URL = "https://shizuku.rikka.app/"

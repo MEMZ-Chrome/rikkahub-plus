@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -31,6 +32,7 @@ import me.rerere.rikkahub.phoneuse.PhoneUseBackend
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 
 const val PHONE_USE_TOOL_NAME = "phone_use"
+const val PHONE_USE_ACTION_REQUEST_AUTHORIZATION = "request_authorization"
 
 // 坐标统一用 0-1000 的网格：截图发给模型前会被缩放，像素坐标对不上
 private const val GRID = 1000
@@ -51,12 +53,17 @@ private const val SERVICE_CONNECT_WAIT_MS = 2000L
 
 private val ACTIONS = listOf(
     "observe", "screenshot", "tap", "long_press", "swipe", "scroll", "type", "press", "open_app", "list_apps", "wait",
+    PHONE_USE_ACTION_REQUEST_AUTHORIZATION,
 )
 
 /** 悬浮窗和通知里显示当前在做哪个动作；参数还在流式输出时解析不出来，返回 null */
 fun phoneUseActionOf(input: String): String? = runCatching {
     Json.parseToJsonElement(input).jsonObject["action"]?.jsonPrimitive?.contentOrNull
 }.getOrNull()
+
+/** 是否是模型发起的 Phone Use 授权引导卡片调用 */
+fun UIMessagePart.Tool.isPhoneUseAuthorizationRequest(): Boolean =
+    toolName == PHONE_USE_TOOL_NAME && phoneUseActionOf(input) == PHONE_USE_ACTION_REQUEST_AUTHORIZATION
 
 /**
  * [saveScreenshot] 把 JPEG 存成聊天文件并返回地址；[isSelfInForeground] 判断本应用是否在前台，单测里替换。
@@ -99,6 +106,9 @@ internal fun buildPhoneUseTool(
             If a task ends up in one, press back or home and tell the user to finish that step themselves.
             Stop and ask the user before irreversible steps such as paying, sending messages or deleting data,
             unless they already told you to do exactly that.
+            If Phone Use is unavailable because permission has not been granted yet, call action "$PHONE_USE_ACTION_REQUEST_AUTHORIZATION"
+            to show an authorization guide card to the user so they can grant permission or switch the authorization method;
+            execution pauses until they authorize and return to the app, then automatically resumes.
         """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
@@ -114,7 +124,8 @@ internal fun buildPhoneUseTool(
                                 "scroll: scroll the content in 'direction', optionally inside 'element'. " +
                                 "type: replace the text of an input field ('element', or the focused field) with 'text'. " +
                                 "press: press 'key'. open_app: launch an app by 'app' (name or package). " +
-                                "list_apps: list installed apps. wait: wait 'seconds' for loading."
+                                "list_apps: list installed apps. wait: wait 'seconds' for loading. " +
+                                "$PHONE_USE_ACTION_REQUEST_AUTHORIZATION: show an authorization card to the user when Phone Use is unavailable due to missing permission."
                         )
                     })
                     put("element", buildJsonObject {
@@ -148,6 +159,7 @@ internal fun buildPhoneUseTool(
                 required = listOf("action"),
             )
         },
+        needsApproval = { session.needsAuthorizationCard(it) },
         execute = { session.execute(it.jsonObject) },
     )
 }
@@ -172,41 +184,68 @@ private class PhoneUseSession(
     // 元素编号和坐标换算都以模型最后看到的那份为准
     private var lastScreen: PhoneScreen? = null
 
+    fun needsAuthorizationCard(args: JsonElement): Boolean {
+        val action = (args as? JsonObject)?.string("action")
+        if (action != PHONE_USE_ACTION_REQUEST_AUTHORIZATION) return false
+        return !manager.isBackendReady(backend())
+    }
+
     private suspend fun awaitAccessibilityController(): PhoneController {
         check(isCheckedInSystem()) {
-            "Phone Use is not enabled. Ask the user to turn on \"RikkaHub Phone Use\" in the system accessibility settings."
+            "Phone Use is not enabled (current backend: accessibility). " +
+                "Call $PHONE_USE_TOOL_NAME with action=\"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION\" to show an authorization card " +
+                "so the user can turn on \"RikkaHub Phone Use\" in the system accessibility settings or switch authorization method."
         }
         return withTimeoutOrNull(SERVICE_CONNECT_WAIT_MS) {
             manager.controllers.mapNotNull { it[PhoneUseBackend.ACCESSIBILITY] }.first()
         } ?: error(
             "\"RikkaHub Phone Use\" is on in the system accessibility settings, but the system has stopped the service " +
                 "(some phones do this when the app is swiped away from recent apps) and will not restart it by itself. " +
-                "Ask the user to turn it off and on again in the accessibility settings. To keep it from happening again, " +
-                "they can lock RikkaHub in recent apps and allow it to auto-start."
+                "Call $PHONE_USE_TOOL_NAME with action=\"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION\" to show an authorization card " +
+                "so the user can turn it off and on again in the accessibility settings or switch authorization method. " +
+                "To keep it from happening again, they can lock RikkaHub in recent apps and allow it to auto-start."
         )
     }
 
+    private suspend fun requireController(selected: PhoneUseBackend): PhoneController =
+        manager.controllerFor(selected) ?: when (selected) {
+            PhoneUseBackend.ACCESSIBILITY -> awaitAccessibilityController()
+
+            PhoneUseBackend.SHIZUKU -> error(
+                "Shizuku is not available (current backend: shizuku). " +
+                    "Call $PHONE_USE_TOOL_NAME with action=\"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION\" to show an authorization card " +
+                    "so the user can install/start Shizuku and authorize this app, or switch authorization method."
+            )
+
+            PhoneUseBackend.ROOT -> error(
+                "Root is not available (current backend: root). " +
+                    "Call $PHONE_USE_TOOL_NAME with action=\"$PHONE_USE_ACTION_REQUEST_AUTHORIZATION\" to show an authorization card " +
+                    "so the user can grant root access, or switch authorization method."
+            )
+        }
+
     suspend fun execute(params: JsonObject): List<UIMessagePart> = mutex.withLock {
+        val action = params.string("action") ?: error("action is required")
+        if (action == PHONE_USE_ACTION_REQUEST_AUTHORIZATION) {
+            val selected = backend()
+            requireController(selected)
+            return@withLock if (isFloatingWindowOn()) {
+                text("Phone Use is authorized and ready (backend: ${selected.name.lowercase()}). Continue with the user's task.")
+            } else {
+                text(
+                    "Phone Use backend (${selected.name.lowercase()}) is authorized, " +
+                        "but the background floating window is turned off, so the user cannot watch or stop you. " +
+                        "Ask them to turn it on in Settings > Notifications (and grant the overlay permission) first."
+                )
+            }
+        }
         // 开启工具时已经要求过，这里防的是之后又把悬浮窗或它的权限关掉
         check(isFloatingWindowOn()) {
             "The background floating window is turned off, so the user cannot watch or stop you. " +
                 "Ask them to turn it on in Settings > Notifications (and grant the overlay permission) first."
         }
-        val selected = backend()
-        val controller = manager.controllerFor(selected) ?: when (selected) {
-            PhoneUseBackend.ACCESSIBILITY -> awaitAccessibilityController()
-
-            PhoneUseBackend.SHIZUKU -> error(
-                "Shizuku is not available. Ask the user to install and start Shizuku, " +
-                    "authorize this app in it, then pick Shizuku again in Settings > Assistant > Local tools."
-            )
-
-            PhoneUseBackend.ROOT -> error(
-                "Root is not available. Ask the user to grant root access to this app, " +
-                    "or switch Phone Use to another backend in Settings > Assistant > Local tools."
-            )
-        }
-        when (val action = params.string("action") ?: error("action is required")) {
+        val controller = requireController(backend())
+        when (action) {
             "list_apps" -> {
                 val blocked = blockedApps()
                 text(

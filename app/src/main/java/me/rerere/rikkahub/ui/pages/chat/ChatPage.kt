@@ -519,6 +519,9 @@ private fun ChatPageContent(
                 onToolAnswer = { toolCallId, answer ->
                     vm.handleToolAnswer(toolCallId, answer)
                 },
+                onSelectPhoneUseBackend = { backend ->
+                    vm.updateSettings { it.copy(phoneUseBackend = backend) }
+                },
                 onToggleFavorite = { node ->
                     vm.toggleMessageFavorite(node)
                 },

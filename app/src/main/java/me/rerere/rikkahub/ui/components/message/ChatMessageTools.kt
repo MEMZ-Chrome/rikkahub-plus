@@ -56,6 +56,7 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.isPhoneUseAuthorizationRequest
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.message.tools.DefaultToolPreview
 import me.rerere.rikkahub.ui.components.message.tools.ToolUIContext
@@ -172,6 +173,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     var showDenyDialog by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(true) }
     val isPending = tool.isPending
+    val isPhoneUseAuthRequest = tool.isPhoneUseAuthorizationRequest()
     val isDenied = tool.approvalState is ToolApprovalState.Denied
     val images = tool.output.filterIsInstance<UIMessagePart.Image>()
     val duration = rememberToolDuration(tool, loading)
@@ -206,7 +208,15 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        extra = if (isPending && onToolApproval != null) {
+        extra = if (isPending && isPhoneUseAuthRequest) {
+            {
+                Text(
+                    text = stringResource(R.string.chat_message_tool_phone_use_waiting_authorization),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        } else if (isPending && onToolApproval != null) {
             {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

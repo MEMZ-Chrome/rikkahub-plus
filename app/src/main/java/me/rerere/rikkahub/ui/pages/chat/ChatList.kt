@@ -62,11 +62,14 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.ai.tools.local.isPhoneUseAuthorizationRequest
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.withConversation
+import me.rerere.rikkahub.phoneuse.PhoneUseBackend
+import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.HomePromptItem
 import me.rerere.rikkahub.ui.components.message.ChatMessage
@@ -109,6 +112,7 @@ fun ChatList(
     onJumpToMessage: (Int) -> Unit = {},
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
+    onSelectPhoneUseBackend: ((PhoneUseBackend) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     homePrompt: HomePromptItem? = null,
@@ -172,6 +176,7 @@ fun ChatList(
                 onClearTranslation = onClearTranslation,
                 onToolApproval = onToolApproval,
                 onToolAnswer = onToolAnswer,
+                onSelectPhoneUseBackend = onSelectPhoneUseBackend,
                 onToggleFavorite = onToggleFavorite,
                 onConversationSystemPromptChange = onConversationSystemPromptChange,
                 homePrompt = homePrompt,
@@ -248,6 +253,7 @@ private fun ChatListNormal(
     onClearTranslation: (UIMessage) -> Unit,
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
+    onSelectPhoneUseBackend: ((PhoneUseBackend) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     homePrompt: HomePromptItem? = null,
@@ -432,6 +438,31 @@ private fun ChatListNormal(
                             processingStatus = processingStatus,
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         )
+                    }
+                    // Phone Use 未授权时模型发起的授权引导卡片，紧贴在最后一条消息下方
+                    if (!loading && index == lastMessageIndex && PhoneUseManager.isSupported &&
+                        onToolApproval != null && onSelectPhoneUseBackend != null
+                    ) {
+                        val pendingAuthTool = node.currentMessage.getTools().lastOrNull {
+                            it.isPending && it.isPhoneUseAuthorizationRequest()
+                        }
+                        if (pendingAuthTool != null) {
+                            PhoneUseAuthorizationCard(
+                                toolCallId = pendingAuthTool.toolCallId,
+                                settings = settings,
+                                onSelectBackend = onSelectPhoneUseBackend,
+                                onAuthorized = {
+                                    onToolApproval(pendingAuthTool.toolCallId, true, "")
+                                },
+                                onDismiss = {
+                                    onToolApproval(
+                                        pendingAuthTool.toolCallId,
+                                        false,
+                                        "User declined Phone Use authorization",
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

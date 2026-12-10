@@ -3,6 +3,7 @@ package me.rerere.rikkahub.phoneuse
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -111,6 +112,28 @@ fun isFloatingChatWindowOn(context: Context, settings: Settings): Boolean =
 // 服务类只在 github 渠道里，这里按名字找
 private const val PHONE_USE_SERVICE_CLASS = "me.rerere.rikkahub.phoneuse.PhoneUseAccessibilityService"
 
+const val SHIZUKU_REQUEST_CODE = 4213
+const val SHIZUKU_PACKAGE = "moe.shizuku.manager"
+const val SHIZUKU_URL = "https://shizuku.rikka.app/"
+
+fun Context.isShizukuInstalled(): Boolean =
+    runCatching { packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess
+
+/** 启动 Shizuku 应用，方便用户在其中启动服务或手动授权 */
+fun Context.openShizukuApp(): Boolean {
+    val intent = packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) ?: return false
+    return runCatching {
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+}
+
+fun Context.openShizukuDownloadPage(): Boolean = runCatching {
+    startActivity(
+        Intent(Intent.ACTION_VIEW, SHIZUKU_URL.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+}.isSuccess
+
 /**
  * 系统无障碍设置里是否勾选了 Phone Use。勾选了不代表服务在运行：
  * ColorOS 等系统在最近任务里划掉应用后会停掉服务，设置里却仍显示开启，也不会再自动绑定，只能让用户关掉重开。
@@ -210,9 +233,29 @@ class PhoneUseManager(
         return _controllers.value
     }
 
+    /** 指定方式当前是否已授权可用；Shizuku 会实时检查权限，不依赖之前是否探测过 */
+    fun isBackendReady(backend: PhoneUseBackend): Boolean {
+        val existing = _controllers.value[backend]
+        if (existing != null) {
+            return if (existing is ShellPhoneController) existing.isReady else true
+        }
+        return when (backend) {
+            PhoneUseBackend.ACCESSIBILITY -> false
+            PhoneUseBackend.SHIZUKU -> shizuku?.isReady == true
+            PhoneUseBackend.ROOT -> root?.isReady == true
+        }
+    }
+
     /** 取指定方式的执行端；Shizuku / root 还没探测过时补一次，探测要跑命令所以是挂起函数 */
     suspend fun controllerFor(backend: PhoneUseBackend): PhoneController? {
-        _controllers.value[backend]?.let { return it }
+        val existing = _controllers.value[backend]
+        if (existing != null) {
+            if (existing is ShellPhoneController && !existing.isReady) {
+                detach(backend)
+            } else {
+                return existing
+            }
+        }
         val shell = when (backend) {
             PhoneUseBackend.ACCESSIBILITY -> return null
             PhoneUseBackend.SHIZUKU -> shizuku
