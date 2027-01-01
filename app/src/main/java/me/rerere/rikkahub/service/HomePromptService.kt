@@ -67,33 +67,37 @@ class HomePromptService(
         }.onFailure { if (it is CancellationException) throw it }
     }
 
-    private suspend fun executeScript(userScript: String): String? =
-        withTimeoutOrNull(TIMEOUT_MS) {
-            quickJs(Dispatchers.IO) {
-                memoryLimit = MEMORY_LIMIT_BYTES
-                maxStackSize = MAX_STACK_BYTES
-                evaluationTimeoutMillis = TIMEOUT_MS
-                evaluate<Unit>(
-                    "globalThis.console = { log() {}, info() {}, warn() {}, error() {}, debug() {} }; void 0;"
-                )
-                injectFetch(httpClient)
-                evaluate<Unit>(userScript + "\n;void 0;")
+    private class EvalResult(val json: String?)
 
-                // 支持同步和 async 函数；返回 null / undefined 时视为留空不显示
-                evaluate<String?>(
-                    """
-                    await (async function() {
-                        if (typeof getHomePrompt !== "function") {
-                            throw new Error("getHomePrompt() function is not defined");
-                        }
-                        const result = await getHomePrompt();
-                        if (result == null) return null;
-                        return JSON.stringify(result);
-                    })()
-                    """.trimIndent()
-                )
-            }
-        } ?: error("JavaScript execution timed out after ${TIMEOUT_MS / 1000}s")
+    private suspend fun executeScript(userScript: String): String? =
+        (withTimeoutOrNull(TIMEOUT_MS) {
+            EvalResult(
+                quickJs(Dispatchers.IO) {
+                    memoryLimit = MEMORY_LIMIT_BYTES
+                    maxStackSize = MAX_STACK_BYTES
+                    evaluationTimeoutMillis = TIMEOUT_MS
+                    evaluate<Unit>(
+                        "globalThis.console = { log() {}, info() {}, warn() {}, error() {}, debug() {} }; void 0;"
+                    )
+                    injectFetch(httpClient)
+                    evaluate<Unit>(userScript + "\n;void 0;")
+
+                    // 支持同步和 async 函数；返回 null / undefined 时视为留空不显示
+                    evaluate<String?>(
+                        """
+                        await (async function() {
+                            if (typeof getHomePrompt !== "function") {
+                                throw new Error("getHomePrompt() function is not defined");
+                            }
+                            const result = await getHomePrompt();
+                            if (result == null) return null;
+                            return JSON.stringify(result);
+                        })()
+                        """.trimIndent()
+                    )
+                }
+            )
+        } ?: error("JavaScript execution timed out after ${TIMEOUT_MS / 1000}s")).json
 
     internal fun parseResult(rawJson: String): HomePromptItem? {
         val element = json.parseToJsonElement(rawJson)
