@@ -160,6 +160,8 @@ internal fun buildPhoneUseTool(
             )
         },
         needsApproval = { session.needsAuthorizationCard(it) },
+        // 只有 request_authorization 会触发审批弹窗，必须由用户本人完成授权，不能交给快速模型自动放行
+        requiresUserInput = true,
         execute = { session.execute(it.jsonObject) },
     )
 }

@@ -12,7 +12,7 @@ permissions:
 
 env:
   # Release 说明里会写「基于上游哪个版本构建」，合并上游后记得改这里
-  UPSTREAM_BASE: RikkaHub v3.3.1+ (c08d7200)
+  UPSTREAM_BASE: RikkaHub v3.5.1+ (80c0440a)
 
 jobs:
   build:
@@ -64,7 +64,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :search:testDebugUnitTest :search:lintDebug --stacktrace
-          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --tests "me.rerere.rikkahub.ui.pages.setting.DeepSeekWebSessionHelperTest" --tests "me.rerere.rikkahub.data.ai.tools.PhoneUseToolTest" --stacktrace
+          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --tests "me.rerere.rikkahub.ui.pages.setting.DeepSeekWebSessionHelperTest" --tests "me.rerere.rikkahub.data.ai.tools.PhoneUseToolTest" --tests "me.rerere.rikkahub.data.datastore.SettingsFieldsTest" --tests "me.rerere.rikkahub.service.HomePromptServiceTest" --tests "me.rerere.rikkahub.service.StartupTaskManagerTest" --tests "me.rerere.rikkahub.utils.UpdateCheckerTest" --stacktrace
 
       - name: Build release APK
         env:

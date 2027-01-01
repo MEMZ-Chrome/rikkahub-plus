@@ -6,6 +6,7 @@ import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 
 class WorkspaceManager(
     private val baseDir: File,
@@ -77,7 +78,7 @@ class WorkspaceManager(
 
     fun rootfsShell(root: String): String = rootfsShell(linuxDir(root))
 
-    fun deleteWorkspace(root: String): Boolean = workspaceDir(root).deleteRecursively()
+    fun deleteWorkspace(root: String): Boolean = workspaceDir(root).deleteRecursivelyNoFollow()
 
     fun listFiles(
         root: String,
@@ -111,6 +112,12 @@ class WorkspaceManager(
         val targetPath = if (destinationPath.isBlank()) fileName else "$destinationPath/$fileName"
         return fileSystem.importBytes(areaRoot, targetPath, inputStream)
     }
+
+    fun createDirectory(
+        root: String,
+        path: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.createDirectory(areaDir(root, area), path)
 
     fun fileSize(
         root: String,
@@ -329,11 +336,20 @@ class WorkspaceManager(
             val root = dir.name
             if (!root.matches(ROOT_NAME_REGEX)) continue
             // PRoot temp files
-            tempDir(root).let { if (it.exists()) it.deleteRecursively() }
+            deleteTempDir(tempDir(root))
             // Rootfs /tmp and /var/tmp
-            File(linuxDir(root), "tmp").let { if (it.exists()) it.deleteRecursively() }
-            File(linuxDir(root), "var/tmp").let { if (it.exists()) it.deleteRecursively() }
+            val linuxDir = linuxDir(root)
+            deleteTempDir(File(linuxDir, "tmp"))
+            // /var 本身是软链时, var/tmp 会落到 Rootfs 之外
+            if (!Files.isSymbolicLink(File(linuxDir, "var").toPath())) {
+                deleteTempDir(File(linuxDir, "var/tmp"))
+            }
         }
+    }
+
+    /** 只清理真实目录: 临时目录本身是软链时 (如 /var/tmp -> /tmp) 保留链接, 不碰它指向的内容 */
+    private fun deleteTempDir(dir: File) {
+        if (Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) dir.deleteRecursivelyNoFollow()
     }
 
     companion object {
@@ -377,6 +393,9 @@ class WorkspaceMountUnavailableException(
     "Mounted directories are unavailable (missing, or storage permission not granted): " +
         targets.joinToString() + ". Fix or remove them in the workspace settings."
 )
+
+/** 新建的目标已存在; 消息是英文, 界面自行本地化 */
+class WorkspacePathExistsException(path: String) : IllegalArgumentException("Path already exists: $path")
 
 /** Rootfs 内绝对路径在宿主机上的落点 */
 data class RootfsLocation(

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.provider.ChatGPTRegistration
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
@@ -15,9 +16,11 @@ import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.Tag
 import me.rerere.rikkahub.data.sync.s3.S3Config
+import me.rerere.rikkahub.phoneuse.PhoneUseBackend
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchServiceOptions
+import me.rerere.tts.provider.TTSProviderSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -77,6 +80,7 @@ class SettingsFieldsTest {
         assertEquals(null, settings.memoryModelId)
         assertEquals(true, settings.dynamicColor)
         assertEquals(8080, settings.webServerPort)
+        assertEquals(true, settings.enableToolAutoApproval)
     }
 
     @Test
@@ -127,6 +131,7 @@ private val SAMPLE = Settings(
     memoryModelReasoningLevel = ReasoningLevel.HIGH,
     imageGenerationModelId = id(3),
     enableAutoTitle = false,
+    enableToolAutoApproval = false,
     titlePrompt = "title",
     translateModeId = id(4),
     translatePrompt = "translate",
@@ -140,6 +145,7 @@ private val SAMPLE = Settings(
     autoCompressThreshold = 0.9f,
     assistantId = id(20),
     providers = listOf(ProviderSetting.OpenAI(id = id(31), name = "Provider")),
+    chatGPTRegistrations = listOf(ChatGPTRegistration(clientId = "oaiapp_1", subject = "account")),
     assistants = listOf(Assistant(id = id(20), name = "Assistant")),
     assistantTags = listOf(Tag(id = id(7), name = "tag")),
     searchServices = listOf(
@@ -153,7 +159,7 @@ private val SAMPLE = Settings(
     s3Config = S3Config(bucket = "backup"),
     uploadS3Config = S3Config(bucket = "upload"),
     mediaGenerationProviders = listOf(MediaGenerationProviderSetting.OpenAI(id = id(9))),
-    ttsProviders = DEFAULT_TTS_PROVIDERS.take(1),
+    ttsProviders = DEFAULT_TTS_PROVIDERS + TTSProviderSetting.OpenAI(id = id(23), name = "TTS"),
     selectedTTSProviderId = id(10),
     defaultTTSPlaybackSpeed = 1.5f,
     asrProviders = listOf(ASRProviderSetting.OpenAIRealtime(id = id(11))),
@@ -168,6 +174,8 @@ private val SAMPLE = Settings(
     webServerLocalhostOnly = true,
     backupReminderConfig = BackupReminderConfig(enabled = true),
     sponsorAlertDismissedAt = 7,
+    phoneUseBlockedApps = listOf("com.example.bank"),
+    phoneUseBackend = PhoneUseBackend.SHIZUKU,
     homePromptConfig = HomePromptConfig(enabled = true, script = "function getHomePrompt() { return null; }"),
     startupTasksConfig = StartupTasksConfig(
         defaultWorkspaceId = "workspace-1",
@@ -198,6 +206,7 @@ private val STORED_KEYS = setOf(
     "translate_model",
     "enable_suggestion",
     "enable_auto_title",
+    "enable_tool_auto_approval",
     "image_generation_model",
     "title_prompt",
     "translation_prompt",
@@ -209,6 +218,7 @@ private val STORED_KEYS = setOf(
     "enable_auto_compress",
     "auto_compress_threshold",
     "providers",
+    "chatgpt_registrations",
     "select_assistant",
     "assistants",
     "assistant_tags",
@@ -235,6 +245,8 @@ private val STORED_KEYS = setOf(
     "quick_messages",
     "backup_reminder_config",
     "sponsor_alert_dismissed_at",
+    "phone_use_blocked_apps",
+    "phone_use_backend",
     "home_prompt_config",
     "startup_tasks_config",
 )

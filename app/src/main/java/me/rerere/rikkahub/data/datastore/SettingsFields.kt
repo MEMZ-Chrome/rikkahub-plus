@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.datastore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.rikkahub.phoneuse.PhoneUseBackend
 import me.rerere.rikkahub.utils.JsonInstant
 import kotlin.reflect.KProperty1
 import kotlin.uuid.Uuid
@@ -108,6 +109,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(ENABLE_SUGGESTION, Settings::enableSuggestion) { copy(enableSuggestion = it) },
         uuid(IMAGE_GENERATION_MODEL, Settings::imageGenerationModelId) { copy(imageGenerationModelId = it) },
         plain(ENABLE_AUTO_TITLE, Settings::enableAutoTitle) { copy(enableAutoTitle = it) },
+        plain(ENABLE_TOOL_AUTO_APPROVAL, Settings::enableToolAutoApproval) { copy(enableToolAutoApproval = it) },
         plain(TITLE_PROMPT, Settings::titlePrompt) { copy(titlePrompt = it) },
         plain(TRANSLATION_PROMPT, Settings::translatePrompt) { copy(translatePrompt = it) },
         plain(TRANSLATE_THINKING_BUDGET, Settings::translateThinkingBudget) { copy(translateThinkingBudget = it) },
@@ -122,6 +124,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 提供商
         json(PROVIDERS, Settings::providers) { copy(providers = it) },
+        json(CHATGPT_REGISTRATIONS, Settings::chatGPTRegistrations) { copy(chatGPTRegistrations = it) },
 
         // 助手
         uuid(SELECT_ASSISTANT, Settings::assistantId) { copy(assistantId = it) },
@@ -179,6 +182,16 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 赞助提醒
         plain(SPONSOR_ALERT_DISMISSED_AT, Settings::sponsorAlertDismissedAt) { copy(sponsorAlertDismissedAt = it) },
+
+        // Phone Use
+        json(PHONE_USE_BLOCKED_APPS, Settings::phoneUseBlockedApps) { copy(phoneUseBlockedApps = it) },
+        SettingsField(
+            PHONE_USE_BACKEND,
+            Settings::phoneUseBackend,
+            { copy(phoneUseBackend = it) },
+            encode = { it.name },
+            decode = { name -> PhoneUseBackend.entries.find { it.name == name } ?: PhoneUseBackend.ACCESSIBILITY },
+        ),
 
         // 首页自定义短语
         json(HOME_PROMPT_CONFIG, Settings::homePromptConfig) { copy(homePromptConfig = it) },

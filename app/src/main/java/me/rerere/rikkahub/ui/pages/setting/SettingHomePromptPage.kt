@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import me.rerere.bettertext.highlight.LocalCodeHighlighter
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Play
 import me.rerere.rikkahub.R
@@ -45,13 +44,12 @@ import me.rerere.rikkahub.data.datastore.HomePromptConfig
 import me.rerere.rikkahub.service.HomePromptItem
 import me.rerere.rikkahub.service.HomePromptService
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.richtext.HighlightCodeVisualTransformation
+import me.rerere.rikkahub.ui.components.richtext.CodeTextField
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.pages.chat.HomePromptBanner
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
-import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -61,8 +59,6 @@ fun SettingHomePromptPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val homePromptService: HomePromptService = koinInject()
     val scope = rememberCoroutineScope()
-    val highlighter = LocalCodeHighlighter.current
-    val darkMode = LocalDarkMode.current
 
     var config by remember { mutableStateOf(settings.homePromptConfig) }
     var initialized by remember { mutableStateOf(!settings.init) }
@@ -134,12 +130,12 @@ fun SettingHomePromptPage(vm: SettingVM = koinViewModel()) {
                             }
                         },
                     ) {
-                        OutlinedTextField(
+                        CodeTextField(
                             value = config.script,
                             onValueChange = { save(config.copy(script = it)) },
+                            language = "javascript",
                             modifier = Modifier.fillMaxWidth(),
-                            minLines = 10,
-                            maxLines = 22,
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 10, maxHeightInLines = 22),
                             placeholder = {
                                 Text(
                                     text = HomePromptConfig.DEFAULT_SCRIPT,
@@ -147,12 +143,7 @@ fun SettingHomePromptPage(vm: SettingVM = koinViewModel()) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 )
                             },
-                            visualTransformation = HighlightCodeVisualTransformation(
-                                language = "javascript",
-                                highlighter = highlighter,
-                                darkMode = darkMode,
-                            ),
-                            textStyle = MaterialTheme.typography.bodySmall.merge(fontFamily = JetbrainsMono),
+                            textStyle = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }

@@ -119,6 +119,7 @@ class SettingsStore internal constructor(
         val ENABLE_SUGGESTION = booleanPreferencesKey("enable_suggestion")
         val IMAGE_GENERATION_MODEL = stringPreferencesKey("image_generation_model")
         val ENABLE_AUTO_TITLE = booleanPreferencesKey("enable_auto_title")
+        val ENABLE_TOOL_AUTO_APPROVAL = booleanPreferencesKey("enable_tool_auto_approval")
         val TITLE_PROMPT = stringPreferencesKey("title_prompt")
         val TRANSLATION_PROMPT = stringPreferencesKey("translation_prompt")
         val TRANSLATE_THINKING_BUDGET = intPreferencesKey("translate_thinking_budget")
@@ -133,6 +134,7 @@ class SettingsStore internal constructor(
 
         // 提供商
         val PROVIDERS = stringPreferencesKey("providers")
+        val CHATGPT_REGISTRATIONS = stringPreferencesKey("chatgpt_registrations")
 
         // 助手
         val SELECT_ASSISTANT = stringPreferencesKey("select_assistant")
@@ -186,6 +188,10 @@ class SettingsStore internal constructor(
 
         // 赞助提醒
         val SPONSOR_ALERT_DISMISSED_AT = intPreferencesKey("sponsor_alert_dismissed_at")
+
+        // Phone Use
+        val PHONE_USE_BLOCKED_APPS = stringPreferencesKey("phone_use_blocked_apps")
+        val PHONE_USE_BACKEND = stringPreferencesKey("phone_use_backend")
 
         // 首页自定义短语
         val HOME_PROMPT_CONFIG = stringPreferencesKey("home_prompt_config")

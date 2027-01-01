@@ -294,6 +294,7 @@ class PhoneUseToolTest {
         val observeArgs = buildJsonObject { put("action", "observe") }
 
         assertFalse(manager.isBackendReady(PhoneUseBackend.ACCESSIBILITY))
+        assertTrue(tool.requiresUserInput)
         assertTrue(tool.needsApproval(authArgs))
         assertFalse(tool.needsApproval(observeArgs))
 

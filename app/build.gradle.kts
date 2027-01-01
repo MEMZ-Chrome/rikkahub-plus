@@ -24,9 +24,9 @@ android {
         applicationId = "me.memzchrome.rikkahubplus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 198
+        versionCode = 205
         // tag 构建时由 CI 用 -PversionName 传入，保证和 release 的 tag 一致，应用内更新才比得出版本差
-        versionName = (project.findProperty("versionName") as String?) ?: "3.3.1-plus.1"
+        versionName = (project.findProperty("versionName") as String?) ?: "3.5.1-plus.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -121,7 +121,8 @@ android {
     androidResources {
         generateLocaleConfig = true
         // 只保留 app 自己翻译过的语言，依赖库（AndroidX、GMS 等）带的其他语言资源不打包
-        localeFilters += listOf("en", "ar", "de", "ja", "ko", "ko-rKR", "ru", "zh", "zh-rTW")
+        // 库的简体中文放在 values-zh-rCN，只写 zh 会被滤掉，TalkBack 就会读出英文的 Close sheet、Not selected 等
+        localeFilters += listOf("en", "ar", "de", "ja", "ko", "ko-rKR", "ru", "th", "zh", "zh-rCN", "zh-rTW")
     }
     packaging {
         jniLibs {
@@ -328,7 +329,7 @@ dependencies {
     implementation(libs.bettertext.highlight)
 
     // mcp
-    implementation(libs.modelcontextprotocol.kotlin.sdk)
+    implementation(libs.mcp4k)
 
     // jmDNS (mDNS/Bonjour for .local hostname)
     implementation(libs.jmdns)

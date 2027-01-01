@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -68,7 +69,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import me.rerere.bettertext.highlight.LocalCodeHighlighter
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Alert01
@@ -105,8 +105,8 @@ import me.rerere.rikkahub.service.StartupTaskRunStatus
 import me.rerere.rikkahub.service.StartupTaskRuntimeState
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.richtext.CodeTextField
 import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
-import me.rerere.rikkahub.ui.components.richtext.HighlightCodeVisualTransformation
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
@@ -119,7 +119,6 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.extensions.workspace.statusLabel
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
-import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
@@ -232,7 +231,7 @@ fun SettingStartupTasksPage(vm: SettingVM = koinViewModel()) {
         ) {
             item("defaultWorkspace") {
                 val defaultWorkspaceNotReady = defaultWorkspace != null &&
-                    !defaultWorkspace.isSsh() &&
+                    defaultWorkspace.capabilities().rootfs &&
                     defaultWorkspace.shellStatus != WorkspaceShellStatus.READY.name
 
                 CardGroup(
@@ -242,11 +241,7 @@ fun SettingStartupTasksPage(vm: SettingVM = koinViewModel()) {
                         onClick = { showDefaultWorkspacePicker = true },
                         leadingContent = {
                             CardGroupIcon(
-                                icon = if (defaultWorkspace?.isSsh() == true) {
-                                    HugeIcons.CloudServer
-                                } else {
-                                    HugeIcons.FolderCode
-                                },
+                                icon = defaultWorkspace.workspaceIcon(),
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -309,11 +304,11 @@ fun SettingStartupTasksPage(vm: SettingVM = koinViewModel()) {
                                 )
                             },
                         )
-                    } else if (defaultWorkspace?.isSsh() == true) {
+                    } else if (defaultWorkspace?.isRemote() == true) {
                         item(
                             leadingContent = {
                                 CardGroupIcon(
-                                    icon = HugeIcons.CloudServer,
+                                    icon = defaultWorkspace.workspaceIcon(),
                                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
@@ -522,7 +517,7 @@ private fun StartupTaskCard(
         else -> stringResource(R.string.setting_startup_tasks_workspace_unset)
     }
     val workspaceHasWarning = effectiveWorkspace == null ||
-        (!effectiveWorkspace.isSsh() && effectiveWorkspace.shellStatus != WorkspaceShellStatus.READY.name)
+        (effectiveWorkspace.capabilities().rootfs && effectiveWorkspace.shellStatus != WorkspaceShellStatus.READY.name)
 
     Surface(
         onClick = onClick,
@@ -609,7 +604,7 @@ private fun StartupTaskCard(
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                     MetaPill(
-                        icon = if (effectiveWorkspace?.isSsh() == true) HugeIcons.CloudServer else HugeIcons.FolderCode,
+                        icon = effectiveWorkspace.workspaceIcon(),
                         text = workspaceLabel,
                         containerColor = if (workspaceHasWarning) {
                             MaterialTheme.colorScheme.errorContainer
@@ -793,7 +788,7 @@ private fun StartupWorkspacePickerSheet(
                         title = workspace.name,
                         status = workspace.statusLabel(),
                         selected = workspace.id == selectedWorkspaceId,
-                        icon = if (workspace.isSsh()) HugeIcons.CloudServer else HugeIcons.FolderCode,
+                        icon = workspace.workspaceIcon(),
                         onClick = { onSelect(workspace.id) },
                     )
                 }
@@ -878,8 +873,6 @@ private fun StartupTaskEditorSheet(
     onDismiss: () -> Unit,
     onSave: (StartupTask) -> Unit,
 ) {
-    val highlighter = LocalCodeHighlighter.current
-    val darkMode = LocalDarkMode.current
     val workspacesById = remember(workspaces) { workspaces.associateBy { it.id } }
 
     var name by remember(initialTask?.id) { mutableStateOf(initialTask?.name.orEmpty()) }
@@ -974,11 +967,7 @@ private fun StartupTaskEditorSheet(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
-                            imageVector = if (selectedWorkspace?.isSsh() == true) {
-                                HugeIcons.CloudServer
-                            } else {
-                                HugeIcons.FolderCode
-                            },
+                            imageVector = selectedWorkspace.workspaceIcon(),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -1038,7 +1027,7 @@ private fun StartupTaskEditorSheet(
                                     title = workspace.name,
                                     status = workspace.statusLabel(),
                                     selected = workspace.id == workspaceId,
-                                    icon = if (workspace.isSsh()) HugeIcons.CloudServer else HugeIcons.FolderCode,
+                                    icon = workspace.workspaceIcon(),
                                     onClick = {
                                         workspaceId = workspace.id
                                         workspaceExpanded = false
@@ -1050,20 +1039,15 @@ private fun StartupTaskEditorSheet(
                 }
             }
 
-            OutlinedTextField(
+            CodeTextField(
                 value = command,
                 onValueChange = { command = it },
+                language = "bash",
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.setting_startup_tasks_command_label)) },
                 placeholder = { Text(stringResource(R.string.setting_startup_tasks_command_placeholder)) },
-                minLines = 4,
-                maxLines = 10,
-                visualTransformation = HighlightCodeVisualTransformation(
-                    language = "bash",
-                    highlighter = highlighter,
-                    darkMode = darkMode,
-                ),
-                textStyle = MaterialTheme.typography.bodySmall.merge(fontFamily = JetbrainsMono),
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 10),
+                textStyle = MaterialTheme.typography.bodySmall,
             )
 
             OutlinedTextField(
@@ -1293,6 +1277,12 @@ private fun StartupTaskLogSheet(
             }
         }
     }
+}
+
+private fun WorkspaceEntity?.workspaceIcon(): ImageVector = when {
+    this?.isSsh() == true -> HugeIcons.CloudServer
+    this?.isSandbox() == true -> HugeIcons.Codesandbox
+    else -> HugeIcons.FolderCode
 }
 
 private fun StartupTask.displayName(): String =
