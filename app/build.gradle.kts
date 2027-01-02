@@ -24,9 +24,9 @@ android {
         applicationId = "me.memzchrome.rikkahubplus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 205
+        versionCode = 206
         // tag 构建时由 CI 用 -PversionName 传入，保证和 release 的 tag 一致，应用内更新才比得出版本差
-        versionName = (project.findProperty("versionName") as String?) ?: "3.5.1-plus.1"
+        versionName = (project.findProperty("versionName") as String?) ?: "3.5.1-plus.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

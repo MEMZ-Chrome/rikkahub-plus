@@ -2,6 +2,40 @@ package me.rerere.rikkahub.data.datastore
 
 import me.rerere.ai.provider.ChatGPTRegistration
 import me.rerere.ai.provider.ProviderSetting
+import java.security.MessageDigest
+import kotlin.uuid.Uuid
+
+// 旧版本内置过的第三方赞助商提供商 ID；未填写自有 API Key 的条目会在启动规整时自动移除
+private val LEGACY_SEAN_AI_PROVIDER_ID = Uuid.parse("d8a0f36a-4b57-4d6d-9952-cf63bd2fc4e7")
+private const val LEGACY_SEAN_AI_TRIAL_KEY_SHA256 =
+    "8704346e96c1c1e61b779d1027918fa1aabad2edbc01fd83328443415de54e6c"
+private val REMOVED_SPONSOR_PROVIDER_IDS = setOf(
+    Uuid.parse("e7277f61-a8e2-47ae-9591-4cd4872754e4"), // 新希望
+    Uuid.parse("2a05506f-3a59-450a-a493-33a82bc85a81"), // APIMart
+    Uuid.parse("afbc54ad-807e-4455-9594-7d7a546356ad"), // MaruCode
+    Uuid.parse("3de58b04-7ac6-4f25-8880-2e2638aeb1d6"), // STA1N API
+    Uuid.parse("66b91691-6ea3-43d5-9cbf-256adf719206"), // 小力孩文游AI
+    Uuid.parse("228e2443-f3bb-4222-970c-2c800aff514d"), // 钠API
+    LEGACY_SEAN_AI_PROVIDER_ID, // Sean AI
+    Uuid.parse("12570f38-c170-4ef6-b92c-d02f5646902a"), // 砂糖酒馆
+    Uuid.parse("1b1395ed-b702-4aeb-8bc1-b681c4456953"), // AiHubMix
+    Uuid.parse("aecf04fd-cb5c-4582-aed2-e8bf393923fd"), // 随想AI网关
+    Uuid.parse("da020a90-f7b3-4c29-b90e-c511a0630630"), // 小马算力
+)
+
+private fun String.sha256Hex(): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+private fun ProviderSetting.isUnconfiguredLegacySponsor(): Boolean {
+    if (id !in REMOVED_SPONSOR_PROVIDER_IDS) return false
+    val apiKey = (this as? ProviderSetting.ApiKey)?.apiKey.orEmpty()
+    if (id == LEGACY_SEAN_AI_PROVIDER_ID) {
+        return apiKey.isBlank() || apiKey.sha256Hex() == LEGACY_SEAN_AI_TRIAL_KEY_SHA256
+    }
+    return apiKey.isBlank() && models.isEmpty()
+}
 
 /** 读盘后和每次修改后都要过一遍，保证内存里的设置始终是规整的。 */
 internal fun Settings.normalized(): Settings =
@@ -36,9 +70,12 @@ internal fun Settings.withoutChatGPTCredentials(): Settings = mapChatGPTProvider
 private fun Settings.mapChatGPTProviders(transform: (ProviderSetting.ChatGPT) -> ProviderSetting): Settings =
     copy(providers = providers.map { if (it is ProviderSetting.ChatGPT) transform(it) else it })
 
-// 补齐缺失的内置提供商/助手/TTS，内置提供商和推荐提供商的描述信息始终以代码里的为准
+// 补齐缺失的内置提供商/助手/TTS，移除未配置的旧赞助商条目，内置提供商的描述信息始终以代码里的为准
 internal fun Settings.withBuiltInDefaults(): Settings {
-    var providers = this.providers.ifEmpty { DEFAULT_PROVIDERS }.toMutableList()
+    var providers = this.providers
+        .filterNot { it.isUnconfiguredLegacySponsor() }
+        .ifEmpty { DEFAULT_PROVIDERS }
+        .toMutableList()
     DEFAULT_PROVIDERS.forEach { defaultProvider ->
         if (providers.none { it.id == defaultProvider.id }) {
             providers.add(defaultProvider.copyProvider())
@@ -46,7 +83,6 @@ internal fun Settings.withBuiltInDefaults(): Settings {
     }
     providers = providers.map { provider ->
         val defaultProvider = DEFAULT_PROVIDERS.find { it.id == provider.id }
-        val recommendedProvider = RECOMMENDED_PROVIDERS.find { it.id == provider.id }
         when {
             defaultProvider != null -> provider.copyProvider(
                 builtIn = defaultProvider.builtIn,
@@ -54,11 +90,7 @@ internal fun Settings.withBuiltInDefaults(): Settings {
                 shortDescription = defaultProvider.shortDescription,
             )
 
-            // 描述不落盘，从推荐列表添加的提供商读盘后按 id 补回
-            recommendedProvider != null -> provider.copyProvider(
-                description = recommendedProvider.description,
-                shortDescription = recommendedProvider.shortDescription,
-            )
+            provider.builtIn -> provider.copyProvider(builtIn = false)
 
             else -> provider
         }

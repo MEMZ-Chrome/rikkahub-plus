@@ -64,7 +64,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :search:testDebugUnitTest :search:lintDebug --stacktrace
-          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --tests "me.rerere.rikkahub.ui.pages.setting.DeepSeekWebSessionHelperTest" --tests "me.rerere.rikkahub.data.ai.tools.PhoneUseToolTest" --tests "me.rerere.rikkahub.data.datastore.SettingsFieldsTest" --tests "me.rerere.rikkahub.service.HomePromptServiceTest" --tests "me.rerere.rikkahub.service.StartupTaskManagerTest" --tests "me.rerere.rikkahub.utils.UpdateCheckerTest" --stacktrace
+          ./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.tools.SearchToolsTest" --tests "me.rerere.rikkahub.ui.pages.setting.DeepSeekWebSessionHelperTest" --tests "me.rerere.rikkahub.data.ai.tools.PhoneUseToolTest" --tests "me.rerere.rikkahub.data.datastore.SettingsFieldsTest" --tests "me.rerere.rikkahub.data.datastore.ProviderCategoryTest" --tests "me.rerere.rikkahub.data.datastore.SettingsStoreTest" --tests "me.rerere.rikkahub.service.HomePromptServiceTest" --tests "me.rerere.rikkahub.service.StartupTaskManagerTest" --tests "me.rerere.rikkahub.utils.UpdateCheckerTest" --stacktrace
 
       - name: Build release APK
         env:

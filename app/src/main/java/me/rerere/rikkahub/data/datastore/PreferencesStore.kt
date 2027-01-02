@@ -186,9 +186,6 @@ class SettingsStore internal constructor(
         // 统计
         val LAUNCH_COUNT = intPreferencesKey("launch_count")
 
-        // 赞助提醒
-        val SPONSOR_ALERT_DISMISSED_AT = intPreferencesKey("sponsor_alert_dismissed_at")
-
         // Phone Use
         val PHONE_USE_BLOCKED_APPS = stringPreferencesKey("phone_use_blocked_apps")
         val PHONE_USE_BACKEND = stringPreferencesKey("phone_use_backend")

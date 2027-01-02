@@ -11,9 +11,6 @@ enum class ProviderCategory {
     /** 云平台和聚合网关 */
     AGGREGATOR,
 
-    /** 第三方站点 */
-    THIRD_PARTY,
-
     /** 用户自己添加的 */
     CUSTOM,
 }
@@ -43,17 +40,6 @@ private val BUILT_IN_PROVIDER_CATEGORIES: Map<Uuid, ProviderCategory> = buildMap
         Uuid.parse("f76cae46-069a-4334-ab8e-224e4979e58c"), // 阿里云百炼
         Uuid.parse("3dfd6f9b-f9d9-417f-80c1-ff8d77184191"), // 火山引擎
         Uuid.parse("da93779f-3956-48cc-82ef-67bb482eaaf7"), // 302.AI
-    )
-    register(
-        ProviderCategory.THIRD_PARTY,
-        Uuid.parse("e7277f61-a8e2-47ae-9591-4cd4872754e4"), // 新希望
-        Uuid.parse("2a05506f-3a59-450a-a493-33a82bc85a81"), // APIMart
-        Uuid.parse("afbc54ad-807e-4455-9594-7d7a546356ad"), // MaruCode
-        Uuid.parse("3de58b04-7ac6-4f25-8880-2e2638aeb1d6"), // STA1N API
-        Uuid.parse("66b91691-6ea3-43d5-9cbf-256adf719206"), // 小力孩文游AI
-        Uuid.parse("228e2443-f3bb-4222-970c-2c800aff514d"), // 钠API
-        SEAN_AI_PROVIDER_ID,
-        Uuid.parse("12570f38-c170-4ef6-b92c-d02f5646902a"), // 砂糖酒馆
     )
 }
 

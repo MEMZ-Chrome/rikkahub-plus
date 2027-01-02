@@ -41,6 +41,8 @@ Base features are the same as upstream [RikkaHub](https://github.com/rikkahub/ri
   - Update checks point to this repository's Releases, with an optional GitHub proxy domain under Settings → Preferences → Network → Update Proxy Domain for both version checks and APK downloads.
 - **Firebase Removed**
   - Removed Firebase Analytics and Crashlytics; no usage data is reported and no `google-services.json` is needed to build.
+- **Sponsors & Ads Removed**
+  - Removed all built-in commercial sponsor providers, the recommended providers sheet, the Donate page and 100-launch sponsor prompt, affiliate links/headers, and sponsor assets, keeping only official model vendors and general aggregators.
 
 ## 🛠️ Development
 

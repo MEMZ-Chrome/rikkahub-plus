@@ -106,3 +106,12 @@ App 有一个 `distribution` 维度的 product flavor：`github`（默认）和 
 - If the user does not explicitly request localization, prioritize implementing functionality without considering
   localization. (e.g `Text("Hello world")`)
 - Add, translate or clean up strings with the `tools/i18n` CLI (Bun); see the `i18n-localization` skill.
+
+## Fork Policy (RikkaHub Plus)
+
+- **No Sponsors / Ads / Affiliate Links**: RikkaHub Plus intentionally removes all upstream sponsors, donation pages,
+  sponsor nag dialogs, `RECOMMENDED_PROVIDERS`, commercial third-party sponsor providers in `DEFAULT_PROVIDERS`,
+  referral/affiliate links or headers, `docs/sponsors/`, and `.github/FUNDING.yml`.
+- When merging future upstream updates, NEVER re-add any sponsor providers, sponsor banners/logos, donation UI, or
+  affiliate links. If upstream adds new built-in sponsor providers, exclude them from `DEFAULT_PROVIDERS` and
+  `ProviderCategory`, and add their UUIDs to `REMOVED_SPONSOR_PROVIDER_IDS` in `SettingsNormalization.kt` if needed.
